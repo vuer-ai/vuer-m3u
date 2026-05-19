@@ -1,8 +1,7 @@
 import type React from 'react';
 import { Icon } from './Icon';
 import { TreeCellDefault } from './TreeCellDefault';
-import type { TrackRow } from './types/config';
-import type { TimelineViews } from '../dtypes/types';
+import type { ResolvedTrack } from './types/container';
 import type { TreeRow } from './tree';
 
 export interface TreeColumnProps {
@@ -17,13 +16,12 @@ export interface TreeColumnProps {
   hiddenInherited: ReadonlyMap<string, boolean>;
   selected: string | null;
   hovered: string | null;
-  views: TimelineViews;
 
   onToggleCollapsed(id: string): void;
   onToggleHidden(id: string): void;
   onSelect(id: string | null): void;
   onHover(id: string | null): void;
-  onContextMenu?: (track: TrackRow, e: React.MouseEvent) => void;
+  onContextMenu?: (track: ResolvedTrack, e: React.MouseEvent) => void;
 }
 
 export interface TreeSearchProps {
@@ -126,7 +124,6 @@ export function TreeRows({
   hiddenInherited,
   selected,
   hovered,
-  views,
   onToggleCollapsed,
   onToggleHidden,
   onSelect,
@@ -141,15 +138,12 @@ export function TreeRows({
         const layout = rowLayout[idx];
         if (!layout) return null;
 
-        const entry = r.kind === 'track' ? views[r.track.dtype] : undefined;
-        const TreeCell = entry?.treeCell ?? TreeCellDefault;
+        const TreeCell = TreeCellDefault;
         const hoveredRow = hovered === r.id;
         const selectedRow = selected === r.id;
         const isGroup = r.kind === 'group';
         const resolvedIcon =
-          r.kind === 'track'
-            ? r.track.icon ?? entry?.icon
-            : r.config.icon;
+          r.kind === 'track' ? r.track.icon : r.config.icon;
 
         return (
           <div

@@ -1,9 +1,7 @@
 import { createElement } from 'react';
 import type React from 'react';
-import type { TrackRow } from './types/config';
-import type { TimelineViews } from '../dtypes/types';
-import { getDtype } from '../dtypes/registry';
 import type { TreeRow } from './tree';
+import type { ResolvedTrack } from './types/container';
 import { PlaceholderLane } from './lanes/PlaceholderLane';
 
 export interface LaneRowsProps {
@@ -11,53 +9,46 @@ export interface LaneRowsProps {
   rowLayout: ReadonlyArray<{ y: number; h: number }>;
   visibleRange: readonly [number, number];
   totalHeight: number;
-  views: TimelineViews;
   hiddenDirect: ReadonlySet<string>;
   hiddenInherited: ReadonlyMap<string, boolean>;
   hovered: string | null;
   onHover(id: string | null): void;
-  onContextMenu?: (track: TrackRow, e: React.MouseEvent) => void;
+  onContextMenu?: (track: ResolvedTrack, e: React.MouseEvent) => void;
 }
 
 /**
- * Flatten a `TrackRow` into the shape a lane component expects. Merge
- * order: identity (id, name, path, visible, height, color, icon, src,
- * data) → dtype.defaults → track.props → `dtype` + `path` injected props.
- * Track-level `props` always wins over dtype defaults.
+ * Build the props passed to a Lane component. Lanes accept the same shape
+ * as views: `src` / `data` / `transformer` plus user-supplied `viewProps`.
  */
-function laneProps(t: TrackRow): Record<string, unknown> {
-  const spec = getDtype(t.dtype);
+function laneProps(t: ResolvedTrack): Record<string, unknown> {
   const leaf = t.path.split('/').pop() ?? t.path;
-  const base: Record<string, unknown> = {
-    id: t.id,
+  const props: Record<string, unknown> = {
     name: t.name ?? leaf,
     path: t.path,
-    visible: t.visible,
-    height: t.height,
     color: t.color,
     icon: t.icon,
+    ...(t.viewProps ?? {}),
   };
-  if (t.src !== undefined) base.src = t.src;
-  if (t.data !== undefined) base.data = t.data;
-  return {
-    ...base,
-    ...(spec?.defaults ?? {}),
-    ...(t.props ?? {}),
-    dtype: spec,
-  };
+  if (t.src !== undefined) props.src = t.src;
+  if (t.data !== undefined) props.data = t.data;
+  if (t.transformer !== undefined) props.transformer = t.transformer;
+  return props;
 }
 
 /**
  * Virtualized right-side rows. Only rows inside `visibleRange` are rendered;
  * off-screen lanes are unmounted. Group rows have no lane body — the
  * tree-side header carries the visual weight.
+ *
+ * Each track row renders `track.Lane` (or falls back to `track.View`, then
+ * to a placeholder). No string lookup; the component reference is already
+ * resolved by the application before the config reaches the container.
  */
 export function LaneRows({
   rows,
   rowLayout,
   visibleRange,
   totalHeight,
-  views,
   hiddenDirect,
   hiddenInherited,
   hovered,
@@ -74,16 +65,14 @@ export function LaneRows({
 
         const isGroup = r.kind === 'group';
         const hiddenRow =
-          hiddenDirect.has(r.id) ||
-          (hiddenInherited.get(r.id) ?? false);
+          hiddenDirect.has(r.id) || (hiddenInherited.get(r.id) ?? false);
         const hoveredRow = hovered === r.id;
 
         let body: React.ReactNode = null;
         if (r.kind === 'track') {
-          const entry = views[r.track.dtype];
-          const Lane = entry?.lane;
-          body = Lane
-            ? createElement(Lane, laneProps(r.track))
+          const Component = r.track.Lane ?? r.track.View;
+          body = Component
+            ? createElement(Component, laneProps(r.track))
             : <PlaceholderLane track={r.track} />;
         }
 

@@ -1,24 +1,22 @@
-import type { TrackRow } from '../types/config';
+import type { ResolvedTrack } from '../types/container';
 
 export interface PlaceholderLaneProps {
-  /** The TrackRow whose dtype is missing a `views` entry. */
-  track: TrackRow;
+  /** The ResolvedTrack with no Lane / View bound. */
+  track: ResolvedTrack;
 }
 
 /**
- * Fallback lane for tracks whose `dtype` has no entry in the
- * `<TimelineContainer views>` map. Visible during development so missing
- * wiring is immediately obvious; in production the empty lane at least
- * preserves row layout.
+ * Fallback lane for tracks where neither `Lane` nor `View` is bound.
+ * Visible during development so missing wiring is immediately obvious; in
+ * production the empty lane at least preserves row layout.
  */
 export function PlaceholderLane({ track }: PlaceholderLaneProps) {
   return (
     <div className="h-full flex items-center justify-center text-xs text-zinc-500 dark:text-zinc-500 font-mono">
-      <span className="opacity-60">dtype</span>
+      <span className="opacity-60">no lane / view bound for</span>
       <span className="mx-1 px-1 rounded bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-        {track.dtype}
+        {track.path}
       </span>
-      <span className="opacity-60">has no view registered</span>
     </div>
   );
 }

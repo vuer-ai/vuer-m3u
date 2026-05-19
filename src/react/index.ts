@@ -1,3 +1,6 @@
+// React layer entry — hooks, context, controller. View components are
+// exported from `src/views/` (top-level package barrel re-exports them).
+
 export { usePlaylist } from './hooks/use-playlist';
 export { useSegment } from './hooks/use-segment';
 export { useSegmentTrack } from './hooks/use-segment-track';
@@ -13,19 +16,5 @@ export { useDarkMode } from './hooks/use-dark-mode';
 export { ClockProvider, useClockContext } from './clock-context';
 export type { ClockProviderProps } from './clock-context';
 export { TimelineController } from './TimelineController';
-export { VideoPlayer } from './players/VideoPlayer';
-export { SubtitleView } from './players/SubtitleView';
-export { ImuChartView } from './players/ImuChartView';
-export type { ImuChartViewProps, ImuSample } from './players/ImuChartView';
-export { ImuGizmoView } from './players/ImuGizmoView';
-export type { ImuGizmoViewProps } from './players/ImuGizmoView';
-export { JointAngleView } from './players/JointAngleView';
-export type { JointAngleViewProps, JointAngleSample } from './players/JointAngleView';
-export { PoseView } from './players/PoseView';
-export type { PoseViewProps, PoseSample } from './players/PoseView';
-export { ActionLabelView } from './players/ActionLabelView';
-export type { ActionLabelViewProps, ActionEvent } from './players/ActionLabelView';
-export { BarTrackView } from './players/BarTrackView';
-export type { BarTrackViewProps, BarTrackSample } from './players/BarTrackView';
-export { DetectionBoxView } from './players/DetectionBoxView';
-export type { DetectionBoxViewProps, DetectionEvent } from './players/DetectionBoxView';
+export { TrackerContainer } from './TrackerContainer';
+export type { TrackerContainerProps } from './TrackerContainer';

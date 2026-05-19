@@ -1,0 +1,94 @@
+{
+  "id": "teleop_run_037",
+  "name": "Teleop Run #037",
+  "description": "Reference dashboard. `.dashrc` describes the WHOLE UI layout: which tracks render in the timeline (as lanes), which render in the tracker (as views), and how each one is projected via a transformer. The same path may appear in both sections, or multiple times in either — the relationship between server tracks and on-screen panels is many-to-many.",
+  "duration": 30,
+
+  "timeline": [
+    { "path": "obs/cam_wrist", "lane": "VideoLane", "name": "wrist cam" },
+    {
+      "path": "obs/joint_positions",
+      "lane": "LineChartLane",
+      "name": "joints",
+      "transformer": { "name": "fromVectorN" }
+    },
+    {
+      "path": "obs/imu",
+      "lane": "LineChartLane",
+      "name": "imu",
+      "transformer": { "name": "fromVectorN" }
+    },
+    {
+      "path": "obs/ee_pose",
+      "lane": "LineChartLane",
+      "name": "ee_pose",
+      "transformer": { "name": "fromTransform" }
+    },
+    {
+      "path": "obs/trajectory",
+      "lane": "LineChartLane",
+      "name": "trajectory",
+      "transformer": {
+        "name": "fromVectorN",
+        "params": { "channelNames": ["X", "Y", "Z"] }
+      }
+    },
+    {
+      "path": "annot/actions",
+      "lane": "PillLane",
+      "name": "actions",
+      "transformer": { "name": "fromInterval" }
+    },
+    {
+      "path": "annot/subtitles",
+      "lane": "PillLane",
+      "name": "subtitles",
+      "transformer": {
+        "name": "fromInterval",
+        "params": { "labelField": "label" }
+      }
+    }
+  ],
+
+  "tracker": [
+    { "path": "obs/cam_wrist", "view": "VideoPlayer" },
+    {
+      "path": "obs/ee_pose",
+      "view": "PoseView",
+      "transformer": { "name": "fromTransform" }
+    },
+    {
+      "path": "obs/joint_positions",
+      "view": "JointAngleView",
+      "transformer": {
+        "name": "fromVectorN",
+        "params": {
+          "names": ["shoulder_pan", "shoulder_lift", "elbow", "wrist_1", "wrist_2", "wrist_3", "gripper"]
+        }
+      }
+    },
+    {
+      "path": "obs/imu",
+      "view": "ImuChartView",
+      "transformer": { "name": "fromVectorN6_accelGyro" }
+    },
+    {
+      "path": "obs/imu",
+      "view": "ImuGizmoView",
+      "transformer": { "name": "fromVectorN6_accelGyro" }
+    },
+    {
+      "path": "annot/actions",
+      "view": "ActionLabelView",
+      "transformer": { "name": "fromInterval" }
+    },
+    {
+      "path": "annot/subtitles",
+      "view": "SubtitleView",
+      "transformer": {
+        "name": "fromInterval_text",
+        "params": { "textField": "label" }
+      }
+    }
+  ]
+}

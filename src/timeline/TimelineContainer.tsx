@@ -9,14 +9,11 @@ import {
 import { ClockContext, ClockProvider } from '../react/clock-context';
 import { useTimeline } from '../react/hooks/use-timeline';
 import type { TimelineClock } from '../core/timeline';
-import type { TimelineConfig, TrackRow } from './types/config';
-import type { TimelineViews } from '../dtypes/types';
-import { validateTimelineConfig } from './validate';
-import {
-  flattenTree,
-  hiddenInheritance,
-  initialCollapsed,
-} from './tree';
+import type {
+  TimelineContainerConfig,
+  ResolvedTrack,
+} from './types/container';
+import { flattenTree, hiddenInheritance, initialCollapsed } from './tree';
 import {
   TimelineViewportProvider,
   useObservedWidth,
@@ -44,51 +41,28 @@ const DEFAULT_LEFT = 280;
 const OVERSCAN = 6;
 
 export interface TimelineContainerProps {
-  config: TimelineConfig;
+  config: TimelineContainerConfig;
   className?: string;
-  /**
-   * Required dtype → lane mapping. Import `defaultTimelineViews` from
-   * `@vuer-ai/vuer-m3u` for the stock wiring, or supply your own.
-   */
-  views: TimelineViews;
-  /**
-   * Optional shared `TimelineClock`. When provided (directly or via an
-   * outer `<ClockProvider>`), the container reuses it instead of creating
-   * its own. Use this to share a clock between a `<TimelineContainer>`
-   * and a `<TrackerContainer>` so play / seek propagates across both.
-   */
+  /** Optional shared TimelineClock. */
   clock?: TimelineClock | null;
-  /**
-   * Fires when the user right-clicks a track row. `preventDefault()` is
-   * already called; consumers implement their own menu UI. Does not fire
-   * on group rows (groups aren't server-side entities).
-   */
-  onRowContextMenu?: (track: TrackRow, e: React.MouseEvent) => void;
+  /** Right-click handler on a track row. */
+  onRowContextMenu?: (track: ResolvedTrack, e: React.MouseEvent) => void;
 }
 
 export function TimelineContainer({
   config,
   className,
-  views,
   clock: clockProp,
   onRowContextMenu,
 }: TimelineContainerProps) {
-  validateTimelineConfig(config);
-  // Resolve external clock: explicit prop → outer <ClockProvider> → null.
-  // useTimeline adopts it if present, or creates a new internal clock.
   const ctxClock = useContext(ClockContext);
-  const tl = useTimeline(config.container.duration, clockProp ?? ctxClock);
+  const tl = useTimeline(config.duration, clockProp ?? ctxClock);
 
-  // Viewport shares the clock's live duration, not config.container.duration.
-  // Playlists call `clock.extendDuration()` as they load, so the clock can
-  // grow past the configured duration — the viewport must follow or the
-  // playhead falls off the right edge once `t > config.container.duration`.
   return (
     <ClockProvider clock={tl.clock}>
       <TimelineViewportProvider duration={tl.state.duration}>
         <TimelineContainerInner
           config={config}
-          views={views}
           playing={tl.state.playing}
           duration={tl.state.duration}
           onPlay={tl.play}
@@ -103,20 +77,18 @@ export function TimelineContainer({
 }
 
 interface InnerProps {
-  config: TimelineConfig;
-  views: TimelineViews;
+  config: TimelineContainerConfig;
   playing: boolean;
   duration: number;
   onPlay(): void;
   onPause(): void;
   onSeek(t: number): void;
   className?: string;
-  onRowContextMenu?: (track: TrackRow, e: React.MouseEvent) => void;
+  onRowContextMenu?: (track: ResolvedTrack, e: React.MouseEvent) => void;
 }
 
 function TimelineContainerInner({
   config,
-  views,
   playing,
   duration,
   onPlay,
@@ -128,9 +100,7 @@ function TimelineContainerInner({
   const tracks = config.tracks;
   const groups = config.groups;
 
-  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
-    initialCollapsed(groups),
-  );
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => initialCollapsed(groups));
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [filter, setFilter] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -141,7 +111,6 @@ function TimelineContainerInner({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(400);
   const [rowMode, setRowMode] = useState<RowMode>('uniform');
-  // Persistent temporal markers (shift+click to drop, click to remove).
   const [tempMarkers, setTempMarkers] = useState<number[]>([]);
 
   const regexValid = useMemo(() => {
@@ -170,15 +139,14 @@ function TimelineContainerInner({
       } else if (typeof r.track.height === 'number') {
         h = r.track.height;
       } else {
-        const entry = views[r.track.dtype];
-        h = entry?.defaultHeight ?? FALLBACK_ROW_HEIGHT;
+        h = FALLBACK_ROW_HEIGHT;
       }
       const entry = { y, h };
       y += h;
       return entry;
     });
     return { rowLayout: layout, totalHeight: y };
-  }, [rows, views, rowMode]);
+  }, [rows, rowMode]);
 
   const visibleRange = useMemo<[number, number]>(() => {
     if (rowLayout.length === 0) return [0, 0];
@@ -204,9 +172,6 @@ function TimelineContainerInner({
     [tracks, hidden],
   );
 
-  // Collect snap points from any track with inline `data`. Live-loaded
-  // tracks don't contribute (their entries aren't available at render
-  // time).
   const snapPoints = useMemo<number[]>(() => {
     const pts = new Set<number>();
     for (const t of tracks) {
@@ -338,9 +303,9 @@ function TimelineContainerInner({
       }
     >
       <TimelineHeader
-        episodeId={config.container.id}
-        episodeName={config.container.name}
-        description={config.container.description}
+        episodeId={config.id}
+        episodeName={config.name}
+        description={config.description}
         playing={playing}
         duration={duration}
         rowMode={rowMode}
@@ -351,7 +316,6 @@ function TimelineContainerInner({
       />
 
       <div className="flex flex-1 min-h-0">
-        {/* TREE SIDE */}
         <div
           style={{ width: leftWidth }}
           className="shrink-0 flex flex-col bg-zinc-50/50 dark:bg-zinc-950/60"
@@ -389,7 +353,6 @@ function TimelineContainerInner({
                 hiddenInherited={hiddenInherited}
                 selected={selected}
                 hovered={hovered}
-                views={views}
                 onToggleCollapsed={toggleCollapsed}
                 onToggleHidden={toggleHidden}
                 onSelect={setSelected}
@@ -400,14 +363,6 @@ function TimelineContainerInner({
           </div>
         </div>
 
-        {/* Resize bar = THE divider between tree and lane. 1 px wide line
-            (no gap on either side), widens to 4 px on hover. Hit area is
-            8 px via an absolute overlay that overflows into the neighbors,
-            so the visible line stays flush while the drag target is
-            generous. `z-30` sits above lane content + Playhead (z-20) so
-            the hover grow (which bleeds ~1.5 px past the 1 px wrapper
-            because of `left-1/2 -translate-x-1/2 w-1`) overlays the lane
-            cleanly instead of being punched through by lane pixels. */}
         <div
           className="relative shrink-0 w-px cursor-col-resize group z-30"
           onPointerDown={onResizeStart}
@@ -417,7 +372,6 @@ function TimelineContainerInner({
           <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-zinc-200 dark:bg-zinc-800 transition-all duration-100 group-hover:w-1 group-hover:bg-indigo-400/60" />
         </div>
 
-        {/* LANE SIDE */}
         <div
           ref={laneAreaRef}
           className="relative flex-1 min-w-0 flex flex-col overflow-hidden cursor-crosshair active:cursor-grabbing touch-none"
@@ -435,7 +389,6 @@ function TimelineContainerInner({
               rowLayout={rowLayout}
               visibleRange={visibleRange}
               totalHeight={totalHeight}
-              views={views}
               hiddenDirect={hidden}
               hiddenInherited={hiddenInherited}
               hovered={hovered}
@@ -458,10 +411,6 @@ function TimelineContainerInner({
   );
 }
 
-/**
- * Persistent `T1 / T2 / T3…` static cursors at shift-click times. Click
- * the marker pill to remove it.
- */
 function TemporalMarkerLayer({
   markers,
   onRemove,

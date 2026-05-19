@@ -1,5 +1,19 @@
 import { Icon } from './Icon';
-import type { TreeCellProps } from './types/lanes';
+import type { TreeRow } from './tree';
+
+export interface TreeCellProps {
+  row: TreeRow;
+  expanded: boolean;
+  selected: boolean;
+  hovered: boolean;
+  hiddenDirect: boolean;
+  hiddenInherited: boolean;
+  height: number;
+  /** Resolved icon — TrackRow.icon / GroupOverride.icon. */
+  icon?: string;
+  onToggleExpanded(): void;
+  onToggleHidden(): void;
+}
 
 const INDENT_PX = 20;
 const KEEP_END_CHARS = 9;

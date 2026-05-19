@@ -1,43 +1,31 @@
-import type { TrackRow } from './types/config';
-import type { GroupConfig } from '../dtypes/types';
+import type { ResolvedTrack, GroupOverride } from './types/container';
 
 /**
  * Tree utilities for path-based hierarchy.
  *
  * Tracks carry a `path` like `"robot/joint_angles"`; groups are synthesized
- * client-side from the `/`-separated prefixes. `TimelineConfig.groups`
- * supplies optional per-prefix styling (name override, icon, color,
- * initial expanded state).
+ * client-side from the `/`-separated prefixes. `TimelineContainerConfig.groups`
+ * supplies optional per-prefix styling (name override, icon, color, initial
+ * expanded state).
  *
  * A row is visible iff:
  *   - all ancestor prefixes are expanded (not in `collapsed`)
- *   - either the filter is empty, or the row itself matches, or a
- *     descendant matches (ancestors stay visible so the match can be
- *     reached), or an ancestor matches (descendants stay visible under a
- *     matching ancestor).
+ *   - either the filter is empty, or the row itself matches, or a descendant
+ *     matches (ancestors stay visible so the match can be reached), or an
+ *     ancestor matches (descendants stay visible under a matching ancestor).
  */
 
-/**
- * Track row in the tree (leaf node — tracks have no descendants in this
- * model; nested tracks go under their path-prefix group).
- */
 export interface TreeTrackRow {
   kind: 'track';
-  /** Stable identifier — `TrackRow.id`. */
+  /** Stable identifier — equal to `track.path` (paths are unique within a config). */
   id: string;
-  track: TrackRow;
+  track: ResolvedTrack;
   depth: number;
-  /** Always false for tracks. Kept for rendering uniformity. */
   hasChildren: false;
   isLast: boolean;
   ancestorIsLast: boolean[];
 }
 
-/**
- * Synthesized group row — emitted whenever a path prefix has at least one
- * track under it. Never stored on the server; the prefix string IS the
- * identity.
- */
 export interface TreeGroupRow {
   kind: 'group';
   /** Path prefix — e.g. `"robot/arm"`. Also the `id` used for hide/collapse state. */
@@ -45,7 +33,7 @@ export interface TreeGroupRow {
   path: string;
   /** Resolved label — `groups[prefix].name` if supplied, else path leaf. */
   name: string;
-  config: GroupConfig;
+  config: GroupOverride;
   depth: number;
   hasChildren: boolean;
   isLast: boolean;
@@ -55,17 +43,11 @@ export interface TreeGroupRow {
 export type TreeRow = TreeTrackRow | TreeGroupRow;
 
 interface PrefixInfo {
-  /** The prefix itself, e.g. `"robot/arm"`. */
   path: string;
-  /** Child paths (tracks or deeper prefixes), in first-appearance order. */
   childPaths: string[];
 }
 
-/**
- * Walk `tracks` once, populating a map of synthesized prefixes + an ordered
- * list of root children (top-level prefixes and slash-free tracks).
- */
-function buildStructure(tracks: readonly TrackRow[]): {
+function buildStructure(tracks: readonly ResolvedTrack[]): {
   prefixes: Map<string, PrefixInfo>;
   rootChildPaths: string[];
 } {
@@ -86,7 +68,6 @@ function buildStructure(tracks: readonly TrackRow[]): {
       pushRoot(t.path);
       continue;
     }
-
     let parentPath = '';
     let acc = '';
     for (let j = 0; j < segs.length - 1; j++) {
@@ -101,24 +82,17 @@ function buildStructure(tracks: readonly TrackRow[]): {
       }
       parentPath = acc;
     }
-    // Track is a leaf under its longest prefix.
     prefixes.get(parentPath)!.childPaths.push(t.path);
   }
 
   return { prefixes, rootChildPaths };
 }
 
-/**
- * Depth-first flatten. Skips collapsed subtrees. Filter: if non-empty, any
- * row whose label matches keeps its ancestor prefixes and its descendants
- * visible. Search is case-insensitive and substring-based by default.
- * Invalid regex yields an empty match set (no crash).
- */
 export function flattenTree(
-  tracks: readonly TrackRow[],
+  tracks: readonly ResolvedTrack[],
   options: {
     collapsed?: ReadonlySet<string>;
-    groups?: Record<string, GroupConfig>;
+    groups?: Record<string, GroupOverride>;
     filter?: string;
     caseSensitive?: boolean;
     regex?: boolean;
@@ -129,7 +103,7 @@ export function flattenTree(
   const rawFilter = options.filter?.trim() ?? '';
   const { prefixes, rootChildPaths } = buildStructure(tracks);
 
-  const byPath = new Map<string, TrackRow>();
+  const byPath = new Map<string, ResolvedTrack>();
   for (const t of tracks) byPath.set(t.path, t);
 
   const matchSet = rawFilter
@@ -158,7 +132,7 @@ export function flattenTree(
       if (track) {
         rows.push({
           kind: 'track',
-          id: track.id,
+          id: track.path,
           track,
           depth,
           hasChildren: false,
@@ -183,7 +157,6 @@ export function flattenTree(
         isLast,
         ancestorIsLast,
       });
-      // Filter overrides collapse — matches must always be reachable.
       const shouldDescend = matchSet ? true : !collapsed.has(path);
       if (hasChildren && shouldDescend) {
         walk(pi.childPaths, depth + 1, [...ancestorIsLast, isLast]);
@@ -196,9 +169,9 @@ export function flattenTree(
 }
 
 function computeMatchSet(
-  tracks: readonly TrackRow[],
+  tracks: readonly ResolvedTrack[],
   prefixes: ReadonlyMap<string, PrefixInfo>,
-  groups: Readonly<Record<string, GroupConfig>> | undefined,
+  groups: Readonly<Record<string, GroupOverride>> | undefined,
   filter: string,
   caseSensitive: boolean,
   regex: boolean,
@@ -220,7 +193,6 @@ function computeMatchSet(
 
   const set = new Set<string>();
 
-  // 1. Seed: direct label matches.
   for (const t of tracks) {
     const leaf = t.path.split('/').pop() ?? t.path;
     const label = t.name ?? leaf;
@@ -232,8 +204,6 @@ function computeMatchSet(
     const label = cfg?.name ?? leaf;
     if (matches(label)) set.add(prefix);
   }
-
-  // 2. Ancestors of each match (all proper path prefixes).
   for (const p of [...set]) {
     const segs = p.split('/');
     let acc = '';
@@ -242,8 +212,6 @@ function computeMatchSet(
       set.add(acc);
     }
   }
-
-  // 3. Descendants of each match — anything whose path is `p/...`.
   const allPaths: string[] = [];
   for (const t of tracks) allPaths.push(t.path);
   for (const [prefix] of prefixes) allPaths.push(prefix);
@@ -256,50 +224,38 @@ function computeMatchSet(
   return set;
 }
 
-/**
- * Compute hidden-inheritance for every track + group. A row is "inherited
- * hidden" when any ancestor prefix is in the `hidden` set. `hidden` holds
- * track ids AND group prefixes (the two don't overlap because group ids
- * always contain `/` unless they're top-level, and top-level prefixes are
- * group-only — a track at a top-level path is not a prefix of anything).
- */
 export function hiddenInheritance(
-  tracks: readonly TrackRow[],
+  tracks: readonly ResolvedTrack[],
   hidden: ReadonlySet<string>,
 ): Map<string, boolean> {
-  // Memoize by path — every track and every prefix shares this cache.
-  const { prefixes } = buildStructure(tracks);
-  const pathHidden = new Map<string, boolean>();
-
-  const checkPath = (path: string): boolean => {
-    const cached = pathHidden.get(path);
-    if (cached !== undefined) return cached;
-    const segs = path.split('/');
-    if (segs.length === 1) {
-      pathHidden.set(path, false);
-      return false;
+  const map = new Map<string, boolean>();
+  for (const t of tracks) {
+    if (hidden.has(t.path)) {
+      map.set(t.path, true);
+      continue;
     }
-    const parent = segs.slice(0, -1).join('/');
-    const result = hidden.has(parent) || checkPath(parent);
-    pathHidden.set(path, result);
-    return result;
-  };
-
-  const out = new Map<string, boolean>();
-  for (const t of tracks) out.set(t.id, checkPath(t.path));
-  for (const [prefix] of prefixes) out.set(prefix, checkPath(prefix));
-  return out;
+    const segs = t.path.split('/');
+    let acc = '';
+    let inherited = false;
+    for (let i = 0; i < segs.length - 1; i++) {
+      acc = acc ? `${acc}/${segs[i]}` : segs[i];
+      if (hidden.has(acc)) {
+        inherited = true;
+        break;
+      }
+    }
+    map.set(t.path, inherited);
+  }
+  return map;
 }
 
-/**
- * Initial collapsed set derived from `groups[prefix].expanded === false`.
- */
 export function initialCollapsed(
-  groups?: Record<string, GroupConfig>,
+  groups?: Record<string, GroupOverride>,
 ): Set<string> {
-  const s = new Set<string>();
-  for (const [prefix, cfg] of Object.entries(groups ?? {})) {
-    if (cfg?.expanded === false) s.add(prefix);
+  const set = new Set<string>();
+  if (!groups) return set;
+  for (const [prefix, cfg] of Object.entries(groups)) {
+    if (cfg.expanded === false) set.add(prefix);
   }
-  return s;
+  return set;
 }

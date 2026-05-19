@@ -1,117 +1,73 @@
-import { useContext, type FC, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import type { TimelineClock } from '../core/timeline';
-import type { DtypeId } from '../dtypes/types';
-import { getDtype } from '../dtypes/registry';
-import { validateTimelineConfig } from '../timeline/validate';
-import type { TimelineConfig, TrackRow } from '../timeline/types/config';
-import { PlaceholderLane } from '../timeline/lanes/PlaceholderLane';
+import type {
+  TimelineContainerConfig,
+  ResolvedTrack,
+} from '../timeline/types/container';
 import { ClockContext, ClockProvider } from './clock-context';
 import { useTimeline } from './hooks/use-timeline';
 import { TimelineController } from './TimelineController';
 
-/**
- * Dtype → view-component map for `<TrackerContainer>` dispatch.
- *
- * Parallel to `TimelineViews` on the timeline side. Import
- * `defaultTrackerViews` for stock wiring or compose your own.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TrackerViews = Record<DtypeId, FC<any>>;
-
 export interface TrackerContainerProps {
-  /**
-   * Same `TimelineConfig` shape that `<TimelineContainer>` accepts. The
-   * identical object can drive both containers — swap components, no
-   * data transformation.
-   */
-  config: TimelineConfig;
-  /**
-   * dtype → view component. Unknown dtypes fall through to `PlaceholderLane`.
-   */
-  views: TrackerViews;
-  /**
-   * Optional shared `TimelineClock`. Resolved identically to
-   * `<TimelineContainer>`: explicit prop → outer `<ClockProvider>` → new
-   * internal clock. Share a clock to sync with a timeline elsewhere on
-   * the page.
-   */
+  /** Resolved config — same shape as `TimelineContainer`. The identical
+   *  object drives both containers; swap components, no data transformation. */
+  config: TimelineContainerConfig;
+  /** Optional shared TimelineClock. */
   clock?: TimelineClock | null;
-  /**
-   * When true, mount a `<TimelineController>` (play / pause / seek /
-   * rate / loop) below the stack of views. Defaults to `false` — most
-   * apps supply one controller globally.
-   */
+  /** Mount an inline `<TimelineController>` (play/pause/seek). */
   controller?: boolean;
   className?: string;
-  /**
-   * Optional per-track title renderer. Defaults to `track.name` or the
-   * last segment of `track.path`. Return `null` to suppress titles.
-   */
-  renderTitle?: (track: TrackRow) => ReactNode;
+  /** Per-track title renderer. Return `null` to suppress; default uses
+   *  `track.name` or the last segment of `track.path`. */
+  renderTitle?: (track: ResolvedTrack) => ReactNode;
 }
 
 /**
- * Instant-state analog of `<TimelineContainer>`. Dispatches each track in
- * the config to the matching view component from the `views` map.
+ * Instant-state analog of `<TimelineContainer>`. Dispatches each resolved
+ * track row to its `View` component. No registry, no per-dtype defaults.
  *
- * `<TrackerContainer>` and `<TimelineContainer>` take the **same**
- * `TimelineConfig`; swapping between them is a single component-name
- * change in app code.
- *
- * Layout defaults to a vertical stack (`flex flex-col gap-3`). Apps that
- * want a grid or side-by-side layout override `className` or compose
- * multiple `<TrackerContainer>`s inside a custom wrapper.
- *
- * `config.groups` is ignored — the tracker is flat. Group-header
- * sectioning is a follow-up.
+ * Layout defaults to a vertical stack. Apps wanting a grid override
+ * `className` or compose multiple `<TrackerContainer>`s.
  */
 export function TrackerContainer({
   config,
-  views,
   clock: clockProp,
   controller = false,
   className,
   renderTitle,
 }: TrackerContainerProps) {
-  validateTimelineConfig(config);
   const ctxClock = useContext(ClockContext);
-  const tl = useTimeline(config.container.duration, clockProp ?? ctxClock);
+  const tl = useTimeline(config.duration, clockProp ?? ctxClock);
 
   return (
     <ClockProvider clock={tl.clock}>
       <div className={className ?? 'flex flex-col gap-3'}>
-        {config.tracks.map((track) => {
-          const ViewComponent = views[track.dtype];
-          const spec = getDtype(track.dtype);
-          const resolvedTitle = renderTitle
-            ? renderTitle(track)
-            : defaultTitle(track);
-          return (
-            <section
-              key={track.id}
-              data-track-id={track.id}
-              data-dtype={track.dtype}
-              className="min-w-0"
-            >
-              {resolvedTitle != null && resolvedTitle !== false ? (
-                <header className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1 px-0.5">
-                  {resolvedTitle}
-                </header>
-              ) : null}
-              {ViewComponent ? (
-                <ViewComponent
-                  src={track.src}
-                  data={track.data}
-                  dtype={spec}
-                  {...(track.props ?? {})}
-                />
-              ) : (
-                <PlaceholderLane track={track} />
-              )}
-            </section>
-          );
-        })}
-
+        {config.tracks
+          .filter((t) => !t.hidden)
+          .map((track) => {
+            const title = renderTitle ? renderTitle(track) : defaultTitle(track);
+            const props: Record<string, unknown> = { ...(track.viewProps ?? {}) };
+            if (track.src !== undefined) props.src = track.src;
+            if (track.data !== undefined) props.data = track.data;
+            if (track.transformer !== undefined) props.transformer = track.transformer;
+            // Prefer View (full panel) for tracker; fall back to Lane.
+            const Component = track.View ?? track.Lane;
+            if (!Component) return null;
+            return (
+              <section
+                key={track.slot ? `${track.path}@${track.slot}` : track.path}
+                data-path={track.path}
+                className="min-w-0"
+              >
+                {title != null && title !== false ? (
+                  <header className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1 px-0.5">
+                    {title}
+                  </header>
+                ) : null}
+                <Component {...props} />
+              </section>
+            );
+          })}
         {controller && (
           <TimelineController
             state={tl.state}
@@ -132,6 +88,6 @@ function pathLeaf(path: string): string {
   return i < 0 ? path : path.slice(i + 1);
 }
 
-function defaultTitle(track: TrackRow): ReactNode {
+function defaultTitle(track: ResolvedTrack): ReactNode {
   return track.name ?? pathLeaf(track.path);
 }

@@ -1,58 +1,25 @@
 /**
- * Public entry for the timeline submodule.
+ * Timeline submodule entry.
  *
- * TimelineContainer + 4 lane primitives + tree + viewport utilities. Plus
- * the dtype registry (re-exported from `../dtypes`) so consumers can
- * `import { registerDtype, defaultTimelineViews } from '@vuer-ai/vuer-m3u'`.
+ * Layout container + supporting UI primitives. No dispatch / view-name
+ * registry / per-dtype defaults — apps build a `TimelineContainerConfig`
+ * with resolved component refs and pass it to `<TimelineContainer>`.
  */
 
-// Canonical data shapes
-export type { Sample, AnnotationEntry } from './types/data';
-
-// Display config
+// Resolved-config types (the shape `<TimelineContainer>` accepts)
 export type {
-  TimelineConfig,
-  TrackRow,
-  TimelineMeta,
-  GroupConfig,
-} from './types/config';
+  TimelineContainerConfig,
+  ResolvedTrack,
+  GroupOverride,
+} from './types/container';
 
-// Lane prop types + tree-cell contract
-export type {
-  LaneVisualProps,
-  LaneDataProps,
-  LaneComponent,
-  TreeCellProps,
-  VideoLaneProps,
-  AudioLaneProps,
-  LineChartLaneProps,
-  AreaChartLaneProps,
-  PillLaneProps,
-  MarkerLaneProps,
-  RibbonLaneProps,
-} from './types/lanes';
-
-// Dtype registry
+// Tree utilities (path-based hierarchy)
 export {
-  registerDtype,
-  getDtype,
-  listDtypes,
-  hasDtype,
-  BUILTIN_DTYPES,
-} from '../dtypes';
-export type {
-  DtypeId,
-  DtypeSpec,
-  TimelineViews,
-  TimelineViewEntry,
-} from '../dtypes';
-
-// Runtime validation
-export {
-  assertSrcOrData,
-  validateTrackRow,
-  validateTimelineConfig,
-} from './validate';
+  flattenTree,
+  hiddenInheritance,
+  initialCollapsed,
+} from './tree';
+export type { TreeRow, TreeTrackRow, TreeGroupRow } from './tree';
 
 // Coords utilities
 export {
@@ -80,14 +47,6 @@ export type {
 
 // Auto-follow hook
 export { useAutoFollow } from './use-auto-follow';
-
-// Tree utilities (path-based)
-export {
-  flattenTree,
-  hiddenInheritance,
-  initialCollapsed,
-} from './tree';
-export type { TreeRow, TreeTrackRow, TreeGroupRow } from './tree';
 
 // Hover guide — legacy
 export { HoverGuide } from './HoverGuide';
@@ -130,21 +89,13 @@ export type { IconName, IconProps } from './Icon';
 
 // Tree cell (default)
 export { TreeCellDefault } from './TreeCellDefault';
+export type { TreeCellProps } from './TreeCellDefault';
 
 // Lane fallback + shared hatch overlay
 export { PlaceholderLane } from './lanes/PlaceholderLane';
 export type { PlaceholderLaneProps } from './lanes/PlaceholderLane';
 export { UnloadedHatch } from './lanes/UnloadedHatch';
 export type { UnloadedHatchProps } from './lanes/UnloadedHatch';
-
-// Core lane primitives
-export { VideoLane } from './lanes/VideoLane';
-export { LineChartLane } from './lanes/LineChartLane';
-export { PillLane } from './lanes/PillLane';
-export { MarkerLane } from './lanes/MarkerLane';
-
-// Default dtype → lane mapping for `<TimelineContainer views>`
-export { defaultTimelineViews } from './lanes/registry';
 
 // Root component
 export { TimelineContainer } from './TimelineContainer';

@@ -1,7 +1,10 @@
 import type { ResolvedFileMeta } from '../types';
 import { formatBytes } from '../format-bytes';
 import { kindLabel } from '../detect';
-import { resolveColor } from '../../timeline/colors';
+// Inline minimal color resolver — formerly imported from src/timeline/colors.
+// The full semantic-color helper was removed when timeline UI primitives
+// were pruned during the toolkit redesign.
+const resolveColor = (color?: string): string | undefined => color;
 
 interface PreviewHeaderProps {
   meta: ResolvedFileMeta;
@@ -16,7 +19,7 @@ export function PreviewHeader({
   onDownload,
   rightSlot,
 }: PreviewHeaderProps) {
-  const accent = resolveColor(accentColor, '#3b82f6');
+  const accent = resolveColor(accentColor) ?? '#3b82f6';
   const label = kindLabel(meta.kind, meta.extension);
 
   return (

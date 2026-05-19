@@ -1,26 +1,8 @@
 /**
- * Public entry for the dtype registry.
+ * Public entry for the dtype types.
  *
- * Built-in dtypes come pre-registered — the registry Map is initialized
- * inline with `BUILTIN_DTYPES` in `./registry.ts` so bundlers respecting
- * `sideEffects` can't strip the registration. Apps with custom dtypes
- * call `registerDtype` at bootstrap before first `<TimelineContainer>`
- * render.
+ * No registry, no defaults map, no string lookup. Just type suggestions
+ * for the server contract.
  */
 
-export {
-  registerDtype,
-  getDtype,
-  listDtypes,
-  hasDtype,
-} from './registry';
-
-export type {
-  DtypeId,
-  DtypeSpec,
-  GroupConfig,
-  TimelineViewEntry,
-  TimelineViews,
-} from './types';
-
-export { BUILTIN_DTYPES } from './builtin';
+export type { Dtype, TrackRow, TimelineMeta } from './types';

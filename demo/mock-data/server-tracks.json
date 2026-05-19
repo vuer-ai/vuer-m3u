@@ -1,0 +1,9 @@
+[
+  { "path": "obs/cam_wrist",        "dtype": "Video",    "src": "/video/playlist.m3u8" },
+  { "path": "obs/joint_positions",  "dtype": "VectorN",  "src": "/joints/playlist.m3u8" },
+  { "path": "obs/imu",              "dtype": "VectorN",  "src": "/imu/playlist.m3u8" },
+  { "path": "obs/ee_pose",          "dtype": "Transform","src": "/pose/playlist.m3u8" },
+  { "path": "obs/trajectory",       "dtype": "VectorN",  "src": "/trajectory/playlist.m3u8" },
+  { "path": "annot/actions",        "dtype": "Interval", "src": "/annotations/playlist.m3u8" },
+  { "path": "annot/subtitles",      "dtype": "Interval", "src": "/subtitles/playlist.m3u8" }
+]
